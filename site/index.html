@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coconut Price Tracker – Tamil Nadu</title>
+<link href="https://fonts.googleapis.com/css2?family=Mukta+Malar:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--frond:#0f4d2a;--leaf:#2f8f4e;--husk:#8a5a2e;--pale:#f1f7f2;--line:#cfe0d3}
+*{box-sizing:border-box}body{margin:0;background:var(--pale);color:#17251b;font:16px/1.5 'Mukta Malar',sans-serif}
+header{background:var(--frond);color:#fff;padding:18px 16px}h1{margin:0;font-size:1.5rem;line-height:1.3}
+nav{display:flex;gap:4px;position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:6px;z-index:2}
+button,select,input,.btn{font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--frond);text-decoration:none}
+nav button{flex:1;border:0}nav button.on{background:var(--leaf);color:#fff}
+main{max-width:1000px;margin:auto;padding:12px}.bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#warn{background:#fff4d6;border-left:5px solid #b7791f;padding:10px}#warn:empty{display:none}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:#fff;border:1px solid var(--line);border-top:5px solid var(--leaf);border-radius:10px;padding:12px}
+h2{color:var(--frond);font-size:1.25rem}h3{margin:0;font-size:1.05rem}.big{font-size:2rem;font-weight:800;color:var(--husk)}
+small{color:#526357;display:block}.box{background:#fff;border-radius:10px;padding:10px;margin-bottom:12px;overflow-x:auto}
+.chart{position:relative;height:300px}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:7px;border-bottom:1px solid var(--line);text-align:left}
+section{display:none}section.on{display:block}
+</style></head><body>
+<header><h1>Coconut Price Tracker – Tamil Nadu<br>தமிழ்நாடு தேங்காய் விலை கண்காணிப்பி</h1><div id="clock"></div></header>
+<nav><button data-t="home" class="on">Today / இன்று</button><button data-t="cmp">Compare / ஒப்பீடு</button><button data-t="hist">History / வரலாறு</button></nav>
+<main><div id="warn" role="alert"></div>
+<div class="bar"><button id="refresh">Reload saved data / மீண்டும் ஏற்று</button><span id="status">Loading… / ஏற்றுகிறது…</span></div>
+<section id="home" class="on"></section>
+<div class="bar" id="filters" hidden>
+<select id="unit" aria-label="Unit"><option value="q">Per quintal / குவிண்டால்</option><option value="kg">Per kg / கிலோ</option><option value="p">Per piece / ஒரு காய்</option></select>
+<select id="fm" aria-label="Market"></select><select id="fc" aria-label="Category"></select></div>
+<section id="cmp"><div class="box"><h3>Markets and types / சந்தை, வகை</h3><div class="chart"><canvas id="c1"></canvas></div></div>
+<div class="box"><h3>Current vs previous / தற்போது, முந்தையது</h3><div class="chart"><canvas id="c2"></canvas></div></div></section>
+<section id="hist"><div class="bar"><select id="per" aria-label="Period"><option value="d">Daily / தினசரி</option><option value="w">Weekly / வாரம்</option><option value="m">Monthly / மாதம்</option></select>
+<input id="search" placeholder="Search / தேடு"><a class="btn" id="csv">Export CSV</a></div>
+<div class="box"><div class="chart"><canvas id="c3"></canvas></div></div><div class="box"><table id="tbl"></table></div></section>
+</main><script>
+const $=id=>document.getElementById(id),M={Kangayam:'Kangayam / காங்கேயம்',Anthiyur:'Anthiyur, Erode / அந்தியூர், ஈரோடு'},
+C={green:'Green coconut / பச்சை தேங்காய்',black:'Black, mature coconut / கருப்பு தேங்காய்',tender:'Tender coconut / இளநீர்',unspecified:'Coconut, type not stated / வகை குறிப்பிடப்படவில்லை'},
+NONE='No latest data available<br>சமீபத்திய விலை தகவல் இல்லை';
+let D={rows:[]},charts={},tab='home';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const val=(r,k,u)=>u=='p'?r[k+'_p']:r[k+'_q']==null?null:r[k+'_q']/(u=='kg'?100:1);
+const rs=v=>v==null?'Not available':'₹'+v.toLocaleString('en-IN',{maximumFractionDigits:2});
+// one series per market + type + variety, newest first
+function series(m,c){const g={};D.rows.filter(r=>r.market==m&&r.category==c).forEach(r=>(g[r.variety]??=[]).push(r));return Object.values(g)}
+function card(m,c,[r,prev]){let h=`<div class="card"><h3>${C[c]}</h3>`;
+ if(!r)return h+`<p>${NONE}</p></div>`;
+ const d=prev&&r.modal_q-prev.modal_q;
+ return h+`<small>${esc(r.variety)}</small><div class="big">${rs(r.modal_q)}<small>Modal per quintal / சராசரி விலை</small></div>
+ <div>${prev?(d>0?'▲ Up ':d<0?'▼ Down ':'No change ')+rs(Math.abs(d))+' since '+prev.date:'No previous day to compare'}</div>
+ <table><tr><th></th><th>Min</th><th>Modal</th><th>Max</th></tr>${[['q','Quintal'],['kg','Kg'],['p','Piece / காய்']].map(([u,n])=>`<tr><th>${n}</th>${['min','modal','max'].map(k=>`<td>${val(r,k,u)==null?'–':rs(val(r,k,u))}</td>`).join('')}</tr>`).join('')}</table>
+ <small>${M[m]}<br>Price date: ${r.date}<br>Source: ${esc(r.source)}<br>Updated: ${new Date(r.fetched).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</small></div>`}
+function home(){$('home').innerHTML=Object.keys(M).map(m=>`<h2>${M[m]}</h2><div class="grid">${Object.keys(C).flatMap(c=>{const s=series(m,c);return s.length?s.map(x=>card(m,c,x)):c=='unspecified'?[]:[card(m,c,[])]}).join('')}</div>`).join('')}
+function draw(id,type,labels,datasets){charts[id]?.destroy();const has=datasets.some(d=>d.data.some(v=>v!=null));
+ charts[id]=new Chart($(id),{type,data:{labels,datasets},options:{maintainAspectRatio:false,plugins:{title:{display:!has,text:'No data for this unit / இந்த அலகில் தகவல் இல்லை'}}}})}
+function compare(){const u=$('unit').value,cats=Object.keys(C),col=['#0f4d2a','#c08a4a'];
+ draw('c1','bar',cats.map(c=>C[c].split(' /')[0]),Object.keys(M).map((m,i)=>({label:m,backgroundColor:col[i],data:cats.map(c=>{const s=series(m,c)[0];return s?val(s[0],'modal',u):null})})));
+ const all=Object.keys(M).flatMap(m=>cats.flatMap(c=>series(m,c).map(s=>({n:[m,c,s[0].variety],s}))));
+ draw('c2','bar',all.map(a=>a.n),[1,0].map(i=>({label:i?'Previous':'Current',backgroundColor:col[i],data:all.map(a=>a.s[i]?val(a.s[i],'modal',u):null)})))}
+function period(d){const p=$('per').value;if(p=='m')return d.slice(0,7);if(p=='d')return d;const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()-(x.getUTCDay()+6)%7);return 'Week of '+x.toISOString().slice(0,10)}
+function history(){const u=$('unit').value,q=$('search').value.toLowerCase(),g={};
+ D.rows.filter(r=>(!$('fm').value||r.market==$('fm').value)&&(!$('fc').value||r.category==$('fc').value)).forEach(r=>{if(val(r,'modal',u)==null)return;
+  const p=period(r.date),k=[p,r.market,r.category,r.variety].join('|');(g[k]??={p,r,a:[]}).a.push(r)});
+ const t=Object.values(g).map(({p,r,a})=>({p,m:r.market,c:r.category,v:r.variety,min:Math.min(...a.map(x=>val(x,'min',u))),mod:a.reduce((s,x)=>s+val(x,'modal',u),0)/a.length,max:Math.max(...a.map(x=>val(x,'max',u)))}))
+  .filter(x=>[x.p,x.m,C[x.c],x.v].join(' ').toLowerCase().includes(q));
+ $('tbl').innerHTML='<tr><th>Date / தேதி</th><th>Market</th><th>Type</th><th>Min</th><th>Modal</th><th>Max</th></tr>'+(t.length?t.map(x=>`<tr><td>${x.p}</td><td>${x.m}</td><td>${C[x.c].split(' /')[0]} ${esc(x.v)}</td><td>${rs(x.min)}</td><td>${rs(x.mod)}</td><td>${rs(x.max)}</td></tr>`).join(''):`<tr><td colspan="6">${NONE}</td></tr>`);
+ // chart needs a single series, so show the newest matching one
+ const f=t[0],s=t.filter(x=>f&&x.m==f.m&&x.c==f.c&&x.v==f.v).reverse();
+ draw('c3','line',s.map(x=>x.p),[['min','Min','#c08a4a'],['mod','Modal (average for period)','#0f4d2a'],['max','Max','#2f8f4e']].map(([k,l,c])=>({label:f?`${l}, ${f.m} ${f.c}`:l,borderColor:c,data:s.map(x=>x[k])})));
+ const keys=['date','market','category','variety','min_q','max_q','modal_q','min_p','max_p','modal_p','source','fetched'],cell=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+ const out=[keys,...D.rows.filter(r=>(!$('fm').value||r.market==$('fm').value)&&(!$('fc').value||r.category==$('fc').value)).map(r=>keys.map(k=>r[k]))].map(x=>x.map(cell).join(',')).join('\n');
+ URL.revokeObjectURL($('csv').href);$('csv').href=URL.createObjectURL(new Blob(['\ufeff'+out],{type:'text/csv'}));$('csv').download='coconut_prices.csv'}
+function render(){$('filters').hidden=tab=='home';$('fm').hidden=$('fc').hidden=tab!='hist';
+ if(tab=='home')home();else if(window.Chart)tab=='cmp'?compare():history();else $('status').textContent='Charts could not load'}
+async function load(){try{const r=await fetch('data.json',{cache:'no-store'});if(!r.ok)throw 0;D=await r.json();D.today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});const l=D.log,latest=D.rows[0]?.date;
+  $('warn').textContent=l&&l.status!='ok'&&l.status!='no_new'?`Update failed (${l.message}). Showing last saved prices. / புதுப்பிக்க முடியவில்லை.`:latest&&latest<D.today?`No new data for today. Last verified price date: ${latest}. / இன்றைய புதிய விலை இல்லை.`:'';
+  $('status').textContent=l?'Last checked '+l.time.slice(0,16).replace('T',' ')+' IST':'No check has run yet';render()}
+ catch{$('status').textContent='Could not load prices. Reload the page. / ஏற்ற முடியவில்லை'}}
+for(const [id,o,a] of [['fm',M,'All markets'],['fc',C,'All types']])$(id).innerHTML=`<option value="">${a}</option>`+Object.entries(o).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;document.querySelectorAll('nav button,section').forEach(e=>e.classList.toggle('on',e==b||e.id==tab));render()});
+['unit','fm','fc','per','search'].forEach(i=>$(i).oninput=render);
+$('refresh').onclick=load;
+const tick=()=>$('clock').textContent=new Date().toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'full',timeStyle:'medium'})+' IST';
+tick();setInterval(tick,1000);load();
+</script></body></html>
