@@ -1,1 +1,9 @@
-{"rows": [], "log": null}
+{
+ "rows": [],
+ "log": {
+  "time": "2026-12-24T15:33:38+05:30",
+  "status": "error",
+  "added": 0,
+  "message": "ReadTimeout"
+ }
+}
